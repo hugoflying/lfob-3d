@@ -1,4 +1,4 @@
-// LFOB 3D : relais ADS-B + METAR (Cloudflare Worker).
+// LFOB 3D : relais ADS-B + METAR (Cloudflare Pages).
 // Les flux ADS-B publics refusent les appels directs d'un navigateur : ce relais les lit à sa place.
 // Le centre est figé sur LFOB pour que le relais ne serve à rien d'autre.
 const LAT = 49.4544, LON = 2.1128, RAYON_NM = 40;

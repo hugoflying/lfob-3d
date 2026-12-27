@@ -3,7 +3,7 @@
 Vue 3D de l'aéroport de Beauvais-Tillé avec le trafic ADS-B en temps réel.
 
 - `docs/index.html` : la page (three.js)
-- `worker.mjs` : le relais Cloudflare qui lit l'ADS-B et le METAR
+- `docs/_worker.js` : le relais Cloudflare qui lit l’ADS-B et le METAR
 - `wrangler.toml` : la configuration du déploiement
 
 Démo avec trafic simulé : ajouter `?demo` à l'adresse.

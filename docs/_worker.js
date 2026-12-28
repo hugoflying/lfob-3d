@@ -11,8 +11,8 @@ const CHAMPS = ['hex', 'flight', 'r', 't', 'category', 'alt_baro', 'alt_geom', '
   'true_heading', 'baro_rate', 'geom_rate', 'squawk', 'nav_qnh', 'lat', 'lon', 'seen_pos', 'seen'];
 const memo = {};
 
-const lire = async (url, ms) => {
-  const r = await fetch(url, { headers: { 'User-Agent': 'lfob-3d (usage personnel)', Accept: 'application/json' }, signal: AbortSignal.timeout(ms) });
+const lire = async (url, ms, entetes = {}) => {
+  const r = await fetch(url, { headers: { 'User-Agent': 'lfob-3d (usage personnel)', Accept: 'application/json', ...entetes }, signal: AbortSignal.timeout(ms) });
   if (!r.ok) throw new Error('HTTP ' + r.status);
   return r.json();
 };
@@ -27,26 +27,40 @@ async function garde(cle, dureeMs, produire) {
   return corps;
 }
 
-async function adsb() {
-  const erreurs = [];
-  for (const [nom, url] of SOURCES) {
+// Avec une clé FlyItalyADSB (secret FLYITALY_KEY dans Cloudflare), c'est la source principale : 30 lectures/min au plus.
+async function adsb(cle) {
+  const erreurs = [], sources = cle
+    ? [['FlyItalyADSB', `https://api.flyitalyadsb.com/api/aircraft/v2/lat/${LAT}/lon/${LON}/dist/${RAYON_NM}/`, { 'X-Api-Key': cle }]] : SOURCES;
+  for (const [nom, url, entetes] of sources) {
     try {
-      const j = await lire(url, 5000);
+      const j = await lire(url, 6000, entetes);
       const liste = j.ac || j.aircraft;
       if (!Array.isArray(liste)) throw new Error('réponse inattendue');
       const ac = liste.filter(a => a.lat != null && a.lon != null)
         .map(a => Object.fromEntries(CHAMPS.filter(c => a[c] != null).map(c => [c, a[c]])));
-      return { source: nom, ac };
+      return { source: nom, ac, pas: cle ? 4000 : 2000 };
     } catch (e) { erreurs.push(`${nom} : ${e.message}`); }
   }
   throw new Error(erreurs.join(' ; '));
 }
 
+// Le trafic est partagé entre tous les visiteurs, pour ne pas dépasser le quota
+async function trafic(env, ctx) {
+  const cle = (env.FLYITALY_KEY || '').trim(), adr = new Request('https://lfob-3d.interne/adsb');
+  const deja = await caches.default.match(adr).catch(() => null);
+  if (deja) return rep(await deja.text(), Number(deja.headers.get('X-Etat')));
+  let corps, etat = 200, duree = cle ? 4 : 2;
+  try { corps = JSON.stringify({ ...await adsb(cle), t: Date.now() }); }
+  catch (e) { corps = JSON.stringify({ erreur: e.message }); etat = 502; duree = 30; }
+  ctx.waitUntil(caches.default.put(adr, new Response(corps, { headers: { 'Cache-Control': `max-age=${duree}`, 'X-Etat': String(etat) } })).catch(() => {}));
+  return rep(corps, etat);
+}
+
 export default {
-  async fetch(req, env) {
+  async fetch(req, env, ctx) {
     const { pathname } = new URL(req.url);
     try {
-      if (pathname === '/api/adsb') return rep(await garde('adsb', 1000, adsb));
+      if (pathname === '/api/adsb') return await trafic(env, ctx);
       if (pathname === '/api/metar') return rep(await garde('metar', 120000, async () => (await lire(METAR, 8000))[0] || null));
     } catch (e) { return rep(JSON.stringify({ erreur: e.message }), 502); }
     return env.ASSETS.fetch(req);

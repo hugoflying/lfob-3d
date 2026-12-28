@@ -8,4 +8,6 @@ Vue 3D de l'aéroport de Beauvais-Tillé avec le trafic ADS-B en temps réel.
 
 Démo avec trafic simulé : ajouter `?demo` à l'adresse.
 
-Sources : adsb.lol et adsb.fi (usage personnel, non commercial), IGN, © contributeurs OpenStreetMap, aviationweather.gov, adsbdb.com. Ne pas utiliser pour la navigation ni pour l'exploitation.
+Source principale : FlyItalyADSB, avec la clé dans le secret Cloudflare `FLYITALY_KEY` (jamais dans ce dépôt).
+
+Autres sources : adsb.lol et adsb.fi (usage personnel, non commercial), IGN, © contributeurs OpenStreetMap, aviationweather.gov, adsbdb.com. Ne pas utiliser pour la navigation ni pour l'exploitation.
